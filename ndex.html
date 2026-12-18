@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+
+<html lang="en">
+
+<head>
+
+<meta charset="UTF-8">
+
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+
+<title>SHADOW CLASH</title>
+
+<style>
+
+*{box-sizing:border-box}
+
+body{margin:0;background:#080b12;color:white;font-family:Arial,sans-serif;overflow:hidden;touch-action:none}
+
+header{text-align:center;padding:10px;background:#101522}
+
+h1{margin:0;color:#e9b75d;letter-spacing:5px;font-size:25px}
+
+#subtitle{font-size:10px;letter-spacing:3px;color:#aaa}
+
+canvas{display:block;width:100%;height:58vh;background:#111}
+
+.hud{display:flex;justify-content:space-between;padding:8px 12px;background:#101522;gap:12px}
+
+.player{width:48%;font-size:12px}
+
+.bar{height:12px;background:#444;border:1px solid #aaa;margin-top:5px}
+
+.fill{height:100%;width:100%;background:#c52b36;transition:width .15s}
+
+#message{text-align:center;color:#e9b75d;height:25px;padding:5px;font-weight:bold}
+
+.controls{display:flex;justify-content:space-around;align-items:center;gap:5px;padding:5px}
+
+.group{display:flex;gap:5px;flex-wrap:wrap;justify-content:center}
+
+button{background:#202a3c;color:white;border:1px solid #bd9654;border-radius:10px;padding:13px 11px;font-weight:bold;font-size:12px;min-width:55px;touch-action:none}
+
+button:active{background:#a56c30;transform:scale(.94)}
+
+#restart{background:#a56c30}
+
+small{color:#aaa;display:block;text-align:center;padding:5px}
+
+</style>
+
+</head>
+
+<body>
+
+<header>
+
+<h1>SHADOW CLASH</h1>
+
+<div id="subtitle">THE WAY OF THE SAMURAI</div>
+
+</header>
+
+<div class="hud">
+
+ <div class="player">
+
+  <b>RONIN</b>
+
+  <div class="bar"><div id="hp1" class="fill"></div></div>
+
+ </div>
+
+ <div class="player" style="text-align:right">
+
+  <b>SHADOW</b>
+
+  <div class="bar"><div id="hp2" class="fill"></div></div>
+
+ </div>
+
+</div>
+
+<canvas id="game"></canvas>
+
+<div id="message">FIGHT FOR YOUR HONOUR</div>
+
+<div class="controls">
+
+ <div class="group">
+
+  <button id="left">◀</button>
+
+  <button id="right">▶</button>
+
+ </div>
+
+ <div class="group">
+
+  <button id="attack">SLASH</button>
+
+  <button id="guard">GUARD</button>
+
+  <button id="dodge">DODGE</button>
+
+  <button id="special">POWER</button>
+
+ </div>
+
+</div>
+
+<div style="text-align:center;padding:5px">
+
+ <button id="restart">RESTART FIGHT</button>
+
+</div>
+
+<small>SHADOW CLASH • FIRST PLAYABLE EDITION</small>
+
+<script>
+
+const canvas=document.getElementById("game");
+
+const ctx=canvas.getContext("2d");
+
+let W=0,H=0;
+
+function resize(){
+
+ const r=canvas.getBoundingClientRect();
+
+ W=canvas.width=r.width*devicePixelRatio;
+
+ H=canvas.height=r.height*devicePixelRatio;
+
+}
+
+window.addEventListener("resize",resize);
+
+resize();
+
+let player,enemy,keys={},gameOver=false;
+
+function fighter(x,color,name){
+
+ return {x,hp:100,color,name,attack:0,guard:false,
+
+ dodge:0,power:0,cool:0,flash:0};
+
+}
+
+function reset(){
+
+ player=fighter(W*.25,"#c9c9ce","RONIN");
+
+ enemy=fighter(W*.75,"#9e2533","SHADOW");
+
+ gameOver=false;
+
+ document.getElementById("message").textContent="FIGHT FOR YOUR HONOUR";
+
+ updateBars();
+
+}
+
+reset();
+
+function updateBars(){
+
+ document.getElementById("hp1").style.width=player.hp+"%";
+
+ document.getElementById("hp2").style.width=enemy.hp+"%";
+
+}
+
+function hit(a,b,damage){
+
+ if(a.attack>0&&a.attack<.85&&a.cool<=0&&
+
+ Math.abs(a.x-b.x)<W*.25){
+
+  if(!b.guard&&!b.dodge){
+
+   b.hp=Math.max(0,b.hp-damage);
+
+   b.flash=.2;
+
+   updateBars();
+
+   a.cool=.65;
+
+   document.getElementById("message").textContent="SWORD STRIKE!";
+
+  }else{
+
+   a.cool=.65;
+
+   document.getElementById("message").textContent="BLOCKED!";
+
+  }
+
+ }
+
+}
+
+function drawBackground(){
+
+ let sky=ctx.createLinearGradient(0,0,0,H);
+
+ sky.addColorStop(0,"#090d20");
+
+ sky.addColorStop(.65,"#5c2535");
+
+ sky.addColorStop(1,"#15131a");
+
+ ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+
+ ctx.fillStyle="#e6bca0";
+
+ ctx.beginPath();ctx.arc(W*.78,H*.20,H*.085,0,Math.PI*2);ctx.fill();
+
+ ctx.fillStyle="#20202b";
+
+ ctx.beginPath();
+
+ ctx.moveTo(0,H*.64);ctx.lineTo(W*.2,H*.34);
+
+ ctx.lineTo(W*.36,H*.62);ctx.lineTo(W*.55,H*.39);
+
+ ctx.lineTo(W*.78,H*.64);ctx.lineTo(W,H*.35);
+
+ ctx.lineTo(W,H);ctx.lineTo(0,H);ctx.fill();
+
+ // Japanese castle
+
+ ctx.fillStyle="#11151c";
+
+ ctx.fillRect(W*.43,H*.37,W*.14,H*.25);
+
+ for(let i=0;i<3;i++){
+
+  ctx.beginPath();
+
+  ctx.moveTo(W*(.4+i*.035),H*(.39+i*.07));
+
+  ctx.lineTo(W*.5,H*(.29+i*.07));
+
+  ctx.lineTo(W*(.6-i*.035),H*(.39+i*.07));
+
+  ctx.fill();
+
+ }
+
+ ctx.fillStyle="#c38d58";
+
+ ctx.fillRect(W*.49,H*.47,W*.02,H*.15);
+
+ // ground
+
+ ctx.fillStyle="#19161a";
+
+ ctx.fillRect(0,H*.68,W,H*.32);
+
+ ctx.strokeStyle="#6e4a3c";
+
+ ctx.lineWidth=2;
+
+ for(let i=0;i<6;i++){
+
+  ctx.beginPath();ctx.moveTo(0,H*(.73+i*.055));
+
+  ctx.lineTo(W,H*(.73+i*.055));ctx.stroke();
+
+ }
+
+ for(let i=0;i<9;i++){
+
+  ctx.beginPath();ctx.moveTo(W*i/8,H*.68);
+
+  ctx.lineTo(W*i/8,H);ctx.stroke();
+
+ }
+
+}
+
+function drawFighter(f,face){
+
+ let x=f.x,y=H*.69;
+
+ let scale= Math.min(W,H)*.001;
+
+ ctx.save();
+
+ ctx.translate(x,y);
+
+ ctx.scale(face*scale,scale);
+
+ if(f.flash>0)ctx.globalAlpha=.45;
+
+ // shadow
+
+ ctx.fillStyle="#08090c";
+
+ ctx.beginPath();ctx.ellipse(0,0,38,9,0,0,Math.PI*2);ctx.fill();
+
+ // legs
+
+ ctx.strokeStyle="#171820";ctx.lineWidth=13;
+
+ ctx.beginPath();ctx.moveTo(-10,-45);ctx.lineTo(-18,-8);
+
+ ctx.moveTo(10,-45);ctx.lineTo(20,-8);ctx.stroke();
+
+ // armour
+
+ ctx.fillStyle=f.color;
+
+ ctx.fillRect(-22,-100,44,58);
+
+ ctx.fillStyle="#20202a";
+
+ ctx.fillRect(-25,-92,50,9);
+
+ ctx.fillRect(-24,-75,48,8);
+
+ ctx.fillStyle="#bd9654";
+
+ ctx.fillRect(-2,-100,4,58);
+
+ // arms
+
+ ctx.strokeStyle=f.color;ctx.lineWidth=12;
+
+ ctx.beginPath();ctx.moveTo(-20,-91);ctx.lineTo(-35,-60);
+
+ ctx.moveTo(20,-91);ctx.lineTo(32,-64);ctx.stroke();
+
+ // head
+
+ ctx.fillStyle="#c58e6b";
+
+ ctx.beginPath();ctx.arc(0,-119,15,0,Math.PI*2);ctx.fill();
+
+ // helmet
+
+ ctx.fillStyle=f.color;
+
+ ctx.fillRect(-17,-133,34,8);
+
+ ctx.beginPath();ctx.moveTo(-17,-133);ctx.lineTo(-9,-151);
+
+ ctx.lineTo(0,-142);ctx.lineTo(9,-151);ctx.lineTo(17,-133);ctx.fill();
+
+ // sword
+
+ ctx.save();
+
+ if(f.attack>0){
+
+  ctx.rotate(-.9*f.attack);
+
+ }
+
+ ctx.translate(28,-68);
+
+ ctx.rotate(-.5);
+
+ ctx.fillStyle="#d5d7df";
+
+ ctx.fillRect(-3,-48,6,48);
+
+ ctx.fillStyle="#a67c42";
+
+ ctx.fillRect(-9,-5,18,5);
+
+ ctx.restore();
+
+ if(f.guard){
+
+  ctx.strokeStyle="#75c6ff";ctx.lineWidth=3;
+
+  ctx.beginPath();ctx.arc(0,-75,43,-1.3,1.3);ctx.stroke();
+
+ }
+
+ if(f.power>0){
+
+  ctx.strokeStyle="#f3a94c";ctx.lineWidth=5;
+
+  ctx.beginPath();ctx.arc(0,-75,52,0,Math.PI*2);ctx.stroke();
+
+ }
+
+ ctx.restore();
+
+}
+
+let last=0;
+
+function update(dt){
+
+ if(gameOver)return;
+
+ player.cool=Math.max(0,player.cool-dt);
+
+ enemy.cool=Math.max(0,enemy.cool-dt);
+
+ player.attack=Math.max(0,player.attack-dt*2.5);
+
+ enemy.attack=Math.max(0,enemy.attack-dt*2.5);
+
+ player.dodge=Math.max(0,player.dodge-dt);
+
+ enemy.dodge=Math.max(0,enemy.dodge-dt);
+
+ player.power=Math.max(0,player.power-dt);
+
+ enemy.power=Math.max(0,enemy.power-dt);
+
+ player.flash=Math.max(0,player.flash-dt);
+
+ enemy.flash=Math.max(0,enemy.flash-dt);
+
+ if(keys.left)player.x-=W*.32*dt;
+
+ if(keys.right)player.x+=W*.32*dt;
+
+ player.x=Math.max(35,Math.min(W-35,player.x));
+
+ // Enemy AI
+
+ let distance=player.x-enemy.x;
+
+ if(Math.abs(distance)>W*.16){
+
+  enemy.x+=Math.sign(distance)*W*.19*dt;
+
+  enemy.guard=false;
+
+ }else if(enemy.cool<=0&&Math.random()<dt*.9){
+
+  enemy.attack=1;
+
+  hit(enemy,player,9);
+
+ }else{
+
+  enemy.guard=Math.random()<.3;
+
+ }
+
+ hit(player,enemy,12);
+
+ if(player.hp<=0||enemy.hp<=0){
+
+  gameOver=true;
+
+  document.getElementById("message").textContent=
+
+   player.hp<=0?"SHADOW WINS!":"RONIN WINS!";
+
+ }
+
+}
+
+function render(){
+
+ ctx.clearRect(0,0,W,H);
+
+ drawBackground();
+
+ let a=player.x<enemy.x?player:enemy;
+
+ let b=a===player?enemy:player;
+
+ drawFighter(a,a===player?1:-1);
+
+ drawFighter(b,b===player?1:-1);
+
+}
+
+function loop(t){
+
+ let dt=Math.min((t-last)/1000||0,.04);
+
+ last=t;
+
+ update(dt);
+
+ render();
+
+ requestAnimationFrame(loop);
+
+}
+
+requestAnimationFrame(loop);
+
+function bind(id,down,up){
+
+ const el=document.getElementById(id);
+
+ el.addEventListener("pointerdown",e=>{
+
+  e.preventDefault();down();
+
+ });
+
+ el.addEventListener("pointerup",e=>{e.preventDefault();if(up)up()});
+
+ el.addEventListener("pointerleave",()=>{if(up)up()});
+
+ el.addEventListener("pointercancel",()=>{if(up)up()});
+
+}
+
+bind("left",()=>keys.left=true,()=>keys.left=false);
+
+bind("right",()=>keys.right=true,()=>keys.right=false);
+
+bind("attack",()=>{if(player.cool<=0){player.attack=1;player.cool=.5}});
+
+bind("guard",()=>player.guard=true,()=>player.guard=false);
+
+bind("dodge",()=>{player.dodge=.35;player.x+=W*.08});
+
+bind("special",()=>{
+
+ if(player.cool<=0){
+
+  player.power=.5;player.attack=1;
+
+  if(Math.abs(player.x-enemy.x)<W*.3){
+
+   enemy.hp=Math.max(0,enemy.hp-24);
+
+   updateBars();
+
+  }
+
+  player.cool=1.5;
+
+ }
+
+});
+
+document.getElementById("restart").onclick=reset;
+
+window.addEventListener("keydown",e=>{
+
+ if(e.key==="ArrowLeft")keys.left=true;
+
+ if(e.key==="ArrowRight")keys.right=true;
+
+ if(e.key===" ")player.attack=1;
+
+});
+
+window.addEventListener("keyup",e=>{
+
+ if(e.key==="ArrowLeft")keys.left=false;
+
+ if(e.key==="ArrowRight")keys.right=false;
+
+});
+
+</script>
+
+</body>
+
+</html>
